@@ -101,7 +101,10 @@ ${message || "No additional message provided."}
       }),
     }
   )
-  .listen(3001);
+  .listen({
+    port: Number(Bun.env.PORT ?? 3001),
+    hostname: "0.0.0.0",
+  });
 
 console.log(
   `Aurelia backend running at http://${app.server?.hostname}:${app.server?.port}`
