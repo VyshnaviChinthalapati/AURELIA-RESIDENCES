@@ -3,6 +3,9 @@
 
 import { useState, useEffect } from "react";
 
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
 export default function ContactForm() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -32,7 +35,7 @@ export default function ContactForm() {
     };
 
     try {
-      const response = await fetch("http://localhost:3001/api/contact", {
+      const response = await fetch(`${API_URL}/api/contact`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
