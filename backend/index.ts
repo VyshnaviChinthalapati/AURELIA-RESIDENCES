@@ -1,23 +1,20 @@
 
 import { Elysia, t } from "elysia";
 import cors from "@elysiajs/cors";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-const smtpUser = Bun.env.SMTP_USER;
-const smtpPass = Bun.env.SMTP_PASS;
+const resendApiKey = Bun.env.RESEND_API_KEY;
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
+
+const contactEmail = Bun.env.CONTACT_TO_EMAIL || Bun.env.SMTP_USER;
+
+const fromEmail =
+  Bun.env.RESEND_FROM_EMAIL || "Aurelia Residences <onboarding@resend.dev>";
 
 const allowedOrigins = [
   "http://localhost:3000",
   Bun.env.FRONTEND_URL,
 ].filter((origin): origin is string => Boolean(origin));
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: smtpUser,
-    pass: smtpPass,
-  },
-});
 
 const app = new Elysia()
   .use(
@@ -40,7 +37,7 @@ const app = new Elysia()
     "/api/contact",
     async ({ body, set }) => {
       try {
-        if (!smtpUser || !smtpPass) {
+        if (!resend || !contactEmail) {
           set.status = 500;
           return {
             success: false,
@@ -50,11 +47,12 @@ const app = new Elysia()
 
         const { name, email, phone, preferredDate, message } = body;
 
-        await transporter.sendMail({
-          from: `"Aurelia Residences" <${smtpUser}>`,
-          to: smtpUser,
+        const result = await resend.emails.send({
+          from: fromEmail,
+          to: [contactEmail],
           replyTo: email,
           subject: `New Viewing Request from ${name}`,
+
           text: `
 A new private viewing request has been received.
 
@@ -66,6 +64,7 @@ Preferred Viewing Date: ${preferredDate}
 Message:
 ${message || "No additional message provided."}
           `,
+
           html: `
             <h2>New Private Viewing Request</h2>
             <p><strong>Name:</strong> ${name}</p>
@@ -75,6 +74,12 @@ ${message || "No additional message provided."}
             <p><strong>Message:</strong> ${message || "No additional message"}</p>
           `,
         });
+
+        if (result.error) {
+          throw new Error(result.error.message);
+        }
+
+        console.log("Viewing request email sent:", result.data?.id);
 
         return {
           success: true,
